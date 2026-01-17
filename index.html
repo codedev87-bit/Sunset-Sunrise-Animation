@@ -1,0 +1,2036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sunrise & Sunset Animation</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #000;
+        }
+
+        .scene {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Sky gradient */
+        .sky {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            transition: background 0.3s ease;
+        }
+
+        /* Atmospheric layers for depth */
+        .atmosphere-top {
+            position: absolute;
+            width: 100%;
+            height: 50%;
+            top: 0;
+            pointer-events: none;
+            transition: background 0.3s ease;
+        }
+
+        .atmosphere-mid {
+            position: absolute;
+            width: 100%;
+            height: 40%;
+            top: 30%;
+            pointer-events: none;
+            transition: background 0.3s ease;
+        }
+
+        .atmosphere-bottom {
+            position: absolute;
+            width: 100%;
+            height: 40%;
+            top: 60%;
+            pointer-events: none;
+            transition: background 0.3s ease;
+        }
+
+        /* Stars container */
+        .stars {
+            position: absolute;
+            width: 100%;
+            height: 60%;
+            top: 0;
+            opacity: 0;
+            transition: opacity 1s ease;
+        }
+
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle 3s infinite ease-in-out;
+            will-change: opacity;
+        }
+
+        .star.bright {
+            animation: twinkleBright 2s infinite ease-in-out;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.2; }
+            50% { opacity: 0.6; }
+        }
+
+        @keyframes twinkleBright {
+            0%, 100% { opacity: 0.4; }
+            50% { opacity: 1; }
+        }
+
+        /* Sun */
+        .sun {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            left: 50%;
+            top: 20%;
+            transform: translate(-50%, -50%) translateZ(0);
+            background: radial-gradient(circle, #fff9e6 0%, #ffe066 40%, #ff9933 100%);
+            box-shadow: 
+                0 0 40px rgba(255, 220, 100, 0.8),
+                0 0 80px rgba(255, 200, 80, 0.6),
+                0 0 120px rgba(255, 180, 60, 0.4);
+            transition: opacity 0.5s ease;
+            z-index: 8;
+            will-change: left, top, opacity;
+        }
+
+        .sun-glow {
+            position: absolute;
+            border-radius: 50%;
+            left: 50%;
+            transform: translateX(-50%);
+            filter: blur(20px);
+            transition: all 0.3s ease;
+            z-index: 1;
+        }
+
+        .sun-core-glow {
+            position: absolute;
+            border-radius: 50%;
+            left: 50%;
+            transform: translateX(-50%);
+            filter: blur(50px);
+            z-index: 0;
+        }
+
+        /* Lens flare */
+        .lens-flare {
+            position: absolute;
+            width: 200px;
+            height: 200px;
+            left: 50%;
+            transform: translateX(-50%);
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        .flare-circle {
+            position: absolute;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255, 255, 200, 0.6), transparent);
+        }
+
+        /* Moon */
+        .moon {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #f5f5f5 0%, #d4d4d4 100%);
+            left: 30%;
+            transform: translateX(-50%);
+            box-shadow: 
+                0 0 30px 10px rgba(255, 255, 255, 0.3),
+                0 0 60px 20px rgba(200, 200, 255, 0.2),
+                inset -10px -5px 20px rgba(0, 0, 0, 0.1);
+            opacity: 0;
+            transition: opacity 1s ease;
+            z-index: 10;
+        }
+
+        .moon-crater {
+            position: absolute;
+            background: rgba(180, 180, 180, 0.4);
+            border-radius: 50%;
+        }
+
+        .moon-crater:nth-child(1) { width: 12px; height: 12px; top: 15px; left: 10px; }
+        .moon-crater:nth-child(2) { width: 8px; height: 8px; top: 35px; left: 30px; }
+        .moon-crater:nth-child(3) { width: 6px; height: 6px; top: 20px; left: 40px; }
+
+        /* Moon glow */
+        .moon-glow {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            left: 30%;
+            transform: translateX(-50%);
+            background: radial-gradient(circle, rgba(200, 200, 255, 0.3), transparent);
+            filter: blur(25px);
+            opacity: 0;
+            transition: opacity 1s ease;
+            z-index: 1;
+        }
+
+        /* Clouds */
+        .clouds {
+            position: absolute;
+            width: 100%;
+            height: 50%;
+            top: 5%;
+        }
+
+        .cloud {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.8);
+            border-radius: 50px;
+            filter: blur(2px);
+            opacity: 0.7;
+            transition: opacity 0.3s ease, background 0.3s ease;
+        }
+
+        .cloud::before,
+        .cloud::after {
+            content: '';
+            position: absolute;
+            background: inherit;
+            border-radius: 50%;
+        }
+
+        .cloud-1 {
+            width: 180px;
+            height: 60px;
+            top: 10%;
+            animation: drift 45s linear infinite;
+        }
+        .cloud-1::before { width: 90px; height: 90px; top: -45px; left: 20px; }
+        .cloud-1::after { width: 70px; height: 70px; top: -35px; left: 100px; }
+
+        .cloud-2 {
+            width: 220px;
+            height: 70px;
+            top: 25%;
+            animation: drift 55s linear infinite;
+            animation-delay: -20s;
+        }
+        .cloud-2::before { width: 100px; height: 100px; top: -50px; left: 30px; }
+        .cloud-2::after { width: 80px; height: 80px; top: -40px; left: 130px; }
+
+        .cloud-3 {
+            width: 150px;
+            height: 50px;
+            top: 40%;
+            animation: drift 65s linear infinite;
+            animation-delay: -35s;
+        }
+        .cloud-3::before { width: 70px; height: 70px; top: -35px; left: 15px; }
+        .cloud-3::after { width: 55px; height: 55px; top: -27px; left: 80px; }
+
+        .cloud-4 {
+            width: 200px;
+            height: 65px;
+            top: 15%;
+            animation: drift 50s linear infinite;
+            animation-delay: -40s;
+        }
+        .cloud-4::before { width: 95px; height: 95px; top: -48px; left: 25px; }
+        .cloud-4::after { width: 75px; height: 75px; top: -37px; left: 110px; }
+
+        .cloud-5 {
+            width: 160px;
+            height: 55px;
+            top: 30%;
+            animation: drift 60s linear infinite;
+            animation-delay: -15s;
+        }
+        .cloud-5::before { width: 75px; height: 75px; top: -37px; left: 20px; }
+        .cloud-5::after { width: 60px; height: 60px; top: -30px; left: 90px; }
+
+        @keyframes drift {
+            0% { left: -250px; }
+            100% { left: 100%; }
+        }
+
+        /* Water/Ocean */
+        .water {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 25%;
+            overflow: hidden;
+        }
+
+        .water-surface {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            transition: background 0.3s ease;
+        }
+
+        .wave {
+            position: absolute;
+            width: 200%;
+            height: 100%;
+            opacity: 0.6;
+            animation: waves 8s linear infinite;
+        }
+
+        .wave:nth-child(2) {
+            opacity: 0.4;
+            animation-delay: -4s;
+            animation-duration: 10s;
+        }
+
+        .wave:nth-child(3) {
+            opacity: 0.2;
+            animation-delay: -6s;
+            animation-duration: 12s;
+        }
+
+        @keyframes waves {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+
+        .sun-reflection {
+            position: absolute;
+            width: 150px;
+            height: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: linear-gradient(
+                180deg,
+                rgba(255, 200, 100, 0.8) 0%,
+                rgba(255, 150, 50, 0.5) 25%,
+                rgba(255, 100, 30, 0.2) 50%,
+                transparent 100%
+            );
+            filter: blur(15px);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+        }
+
+        /* Mountains */
+        /* City Skyline */
+        .cityscape {
+            position: absolute;
+            bottom: 20%;
+            left: 0;
+            width: 100%;
+            height: 40%;
+            filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.6));
+            z-index: 20;
+            overflow: visible;
+        }
+
+        #city-buildings {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+        }
+
+        /* Ground street level */
+        .city-ground {
+            position: absolute;
+            bottom: -2%;
+            left: 0;
+            width: 100%;
+            height: 15%;
+            background: linear-gradient(180deg, 
+                rgba(30, 30, 40, 0.9) 0%,
+                rgba(15, 15, 20, 0.95) 50%,
+                rgba(5, 5, 10, 1) 100%);
+            z-index: 15;
+            pointer-events: none;
+        }
+
+        /* Street lighting and glow */
+        .street-lights {
+            position: absolute;
+            bottom: 3%;
+            left: 0;
+            width: 100%;
+            height: 8%;
+            z-index: 14;
+            pointer-events: none;
+        }
+
+        .street-light {
+            position: absolute;
+            bottom: 0;
+            width: 2px;
+            height: 30px;
+            background: linear-gradient(180deg, 
+                rgba(255, 200, 100, 0.8) 0%,
+                rgba(255, 200, 100, 0) 100%);
+            box-shadow: 0 0 20px rgba(255, 200, 100, 0.6),
+                        0 0 40px rgba(255, 180, 80, 0.3),
+                        inset 0 0 10px rgba(255, 220, 150, 0.4);
+            filter: blur(0.8px);
+            opacity: var(--street-light-opacity, 0);
+            will-change: opacity;
+        }
+
+        /* Building ground shadows */
+        .building-shadow {
+            position: absolute;
+            bottom: -1%;
+            left: 0;
+            width: 100%;
+            height: 3%;
+            background: linear-gradient(180deg, 
+                rgba(0, 0, 0, 0.4) 0%,
+                rgba(0, 0, 0, 0.7) 100%);
+            z-index: 16;
+            pointer-events: none;
+        }
+
+        .building {
+            background: linear-gradient(180deg, #0a0a15 0%, #05050a 100%);
+            position: relative;
+            transition: background 0.3s ease, transform 0.3s ease;
+            box-shadow: 
+                inset -2px 0 8px rgba(0, 0, 0, 0.9),
+                inset 2px 0 8px rgba(255, 200, 100, 0.03),
+                2px 0 10px rgba(0, 0, 0, 0.8),
+                -2px 0 5px rgba(0, 0, 0, 0.5);
+            will-change: opacity;
+            transform: translateZ(0);
+        }
+
+        .building::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: 
+                repeating-linear-gradient(
+                    0deg,
+                    transparent,
+                    transparent 12px,
+                    rgba(255, 200, 100, 0.05) 12px,
+                    rgba(255, 200, 100, 0.05) 14px
+                ),
+                repeating-linear-gradient(
+                    90deg,
+                    transparent,
+                    transparent 8px,
+                    rgba(255, 200, 100, 0.05) 8px,
+                    rgba(255, 200, 100, 0.05) 10px
+                ),
+                linear-gradient(
+                    90deg,
+                    rgba(0, 0, 0, 0.4) 0%,
+                    transparent 20%,
+                    transparent 80%,
+                    rgba(255, 200, 100, 0.1) 100%
+                );
+            pointer-events: none;
+        }
+
+        .building::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 3px;
+            height: 100%;
+            background: linear-gradient(180deg, 
+                rgba(255, 200, 100, 0.15) 0%, 
+                rgba(255, 200, 100, 0.05) 50%,
+                transparent 100%
+            );
+            pointer-events: none;
+        }
+
+        .window-glow {
+            position: absolute;
+            width: 5px;
+            height: 8px;
+            background: radial-gradient(ellipse at center, 
+                rgba(255, 240, 200, 1) 0%,
+                rgba(255, 220, 150, 0.95) 40%,
+                rgba(255, 200, 120, 0.7) 80%,
+                transparent 100%
+            );
+            box-shadow: 
+                0 0 8px rgba(255, 220, 120, 0.9),
+                0 0 15px rgba(255, 200, 100, 0.5),
+                inset 0 0 4px rgba(255, 255, 220, 0.8);
+            opacity: var(--window-opacity, 0);
+            will-change: opacity;
+            border-radius: 2px;
+        }
+
+        .burj-window {
+            opacity: var(--burj-day-mode, 0.85) !important;
+        }
+
+        /* Burj Khalifa Specific Styling */
+        .burj-khalifa {
+            position: absolute !important;
+            background: linear-gradient(180deg, 
+                #14141c 0%, 
+                #0f0f14 25%,
+                #0a0a10 50%,
+                #08080c 70%,
+                #050508 90%,
+                #000 100%) !important;
+            filter: drop-shadow(0 25px 100px rgba(255, 160, 60, 0.6)) 
+                    drop-shadow(0 0 120px rgba(255, 140, 40, 0.4)) 
+                    drop-shadow(0 -15px 50px rgba(255, 190, 90, 0.25)) !important;
+            z-index: 40 !important;
+            box-shadow: 
+                inset -4px 0 25px rgba(0, 0, 0, 0.95),
+                inset 4px 0 35px rgba(255, 200, 100, 0.14),
+                inset 0 -50px 90px rgba(0, 0, 0, 0.7),
+                4px 0 18px rgba(0, 0, 0, 0.95),
+                -4px 0 10px rgba(0, 0, 0, 0.8) !important;
+            clip-path: polygon(
+                30% 0%, 70% 0%,
+                72% 12%, 72% 35%,
+                76% 38%, 76% 65%,
+                82% 67%, 82% 82%,
+                100% 85%, 100% 100%,
+                0% 100%, 0% 85%,
+                18% 82%, 18% 67%,
+                24% 65%, 24% 38%,
+                28% 35%, 28% 12%
+            );
+        }
+
+        .burj-khalifa::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(
+                0deg,
+                transparent 0%,
+                rgba(255, 180, 60, 0.06) 25%,
+                rgba(255, 160, 50, 0.10) 45%,
+                rgba(255, 140, 40, 0.14) 60%,
+                rgba(255, 120, 30, 0.10) 75%,
+                rgba(255, 100, 20, 0.06) 88%,
+                transparent 100%
+            );
+            pointer-events: none;
+        }
+
+        .burj-khalifa::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 5px;
+            height: 100%;
+            background: linear-gradient(180deg, 
+                rgba(255, 220, 150, 0.25) 0%, 
+                rgba(255, 200, 120, 0.15) 40%,
+                rgba(255, 180, 100, 0.08) 70%,
+                transparent 100%
+            );
+            pointer-events: none;
+            box-shadow: 0 0 20px rgba(255, 200, 100, 0.4);
+        }
+
+        .burj-window {
+            background: radial-gradient(ellipse at center,
+                rgba(255, 250, 220, 1) 0%,
+                rgba(255, 240, 180, 0.98) 50%,
+                rgba(255, 230, 160, 0.9) 100%
+            ) !important;
+            box-shadow: 
+                0 0 12px rgba(255, 230, 140, 1),
+                0 0 20px rgba(255, 220, 120, 0.7),
+                0 0 30px rgba(255, 200, 100, 0.4),
+                inset 0 0 4px rgba(255, 255, 240, 0.9) !important;
+            border-radius: 50% !important;
+            animation: windowFlicker 4s infinite ease-in-out;
+        }
+
+        @keyframes windowFlicker {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.92; }
+        }
+
+        /* Distinctive Tall Towers */
+        .distinctive-tower {
+            background: linear-gradient(180deg, 
+                #0f0f18 0%, 
+                #0a0a12 40%,
+                #08080d 70%, 
+                #04040a 100%) !important;
+            filter: drop-shadow(0 12px 40px rgba(0, 0, 0, 0.6)) !important;
+            z-index: 38 !important;
+            box-shadow: 
+                inset -2px 0 15px rgba(0, 0, 0, 0.9),
+                inset 2px 0 20px rgba(255, 200, 100, 0.10),
+                2px 0 12px rgba(0, 0, 0, 0.8) !important;
+        }
+
+        .distinctive-tower::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(
+                90deg,
+                rgba(0, 0, 0, 0.5) 0%,
+                transparent 30%,
+                transparent 70%,
+                rgba(255, 200, 100, 0.12) 100%
+            );
+            pointer-events: none;
+        }
+
+        /* Mid-rise buildings */
+        .mid-rise {
+            background: linear-gradient(180deg, 
+                #0c0c14 0%, 
+                #08080d 50%,
+                #05050a 100%) !important;
+            opacity: 0.85;
+        }
+
+        .mid-rise::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(
+                90deg,
+                rgba(0, 0, 0, 0.3) 0%,
+                transparent 50%,
+                rgba(255, 200, 100, 0.05) 100%
+            );
+            pointer-events: none;
+        }
+
+        /* Theory/info panel */
+        .theory {
+            position: fixed;
+            left: 30px;
+            bottom: 30px;
+            max-width: 340px;
+            background: linear-gradient(135deg, rgba(20, 15, 40, 0.85), rgba(10, 10, 30, 0.9));
+            color: rgba(255, 255, 255, 0.95);
+            padding: 16px 20px;
+            border-radius: 14px;
+            font-size: 12px;
+            line-height: 1.4;
+            z-index: 101;
+            background: rgba(15, 10, 40, 0.9);
+            border: 1.5px solid rgba(100, 150, 255, 0.3);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .theory strong {
+            color: rgba(150, 180, 255, 0.95);
+            display: block;
+            margin-bottom: 8px;
+            font-size: 13px;
+            letter-spacing: 0.5px;
+        }
+
+        .theory p {
+            margin: 6px 0;
+            opacity: 0.85;
+        }
+
+        /* Controls */
+        .controls {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 12px;
+            z-index: 100;
+            background: rgba(15, 10, 35, 0.95);
+            padding: 18px 36px;
+            border-radius: 70px;
+            border: 2px solid rgba(100, 150, 255, 0.4);
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4), 0 0 20px rgba(100, 150, 255, 0.1);
+        }
+
+        .control-btn {
+            width: 65px;
+            height: 65px;
+            border-radius: 50%;
+            border: none;
+            background: linear-gradient(135deg, rgba(80, 150, 255, 0.8), rgba(100, 80, 255, 0.7));
+            color: white;
+            font-size: 26px;
+            cursor: pointer;
+            transition: transform 0.3s ease, box-shadow 0.3s ease, background 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+            box-shadow: 0 6px 20px rgba(80, 130, 255, 0.4);
+            position: relative;
+            overflow: hidden;
+            will-change: transform, box-shadow;
+        }
+
+
+
+
+
+        .control-btn:hover {
+            background: linear-gradient(135deg, rgba(100, 170, 255, 0.95), rgba(130, 100, 255, 0.85));
+            transform: scale(1.2) translateY(-6px);
+            box-shadow: 0 10px 30px rgba(80, 150, 255, 0.6);
+        }
+
+        .control-btn:active {
+            transform: scale(1.12) translateY(-2px);
+            box-shadow: 0 4px 12px rgba(80, 130, 255, 0.4);
+        }
+
+        .control-btn.active {
+            background: linear-gradient(135deg, rgba(255, 160, 40, 1), rgba(255, 100, 60, 0.95));
+            box-shadow: 0 8px 25px rgba(255, 140, 40, 0.8);
+            color: #fff;
+            text-shadow: 0 2px 8px rgba(255, 100, 0, 1);
+        }
+
+
+
+        .control-btn.active:hover {
+            background: linear-gradient(135deg, rgba(255, 180, 60, 1), rgba(255, 120, 80, 1));
+            transform: scale(1.25) translateY(-8px);
+            box-shadow: 0 12px 32px rgba(255, 140, 40, 0.9);
+        }
+
+        /* Play/Pause Toggle Switch */
+        .switch {
+            font-size: 0.875rem;
+            position: relative;
+            display: inline-block;
+            width: 11.5em;
+            height: 3em;
+            margin: 0 4px;
+        }
+
+        .switch input {
+            display: none;
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .switch .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, rgba(40, 50, 110, 0.8), rgba(70, 40, 120, 0.75));
+            transition: background 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+            border-radius: 40px;
+            border: 2.5px solid rgba(100, 150, 255, 0.5);
+            box-shadow: 0 4px 15px rgba(100, 150, 255, 0.2), 0 0 20px rgba(100, 150, 255, 0.1);
+            overflow: hidden;
+        }
+
+        .switch .slider:hover {
+            background: linear-gradient(135deg, rgba(60, 80, 150, 0.95), rgba(90, 60, 150, 0.9));
+            border-color: rgba(150, 200, 255, 0.75);
+            box-shadow: 0 6px 25px rgba(100, 150, 255, 0.35), 0 0 25px rgba(100, 150, 255, 0.2);
+        }
+
+        .switch .slider .title {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-weight: 800;
+            font-size: 1rem;
+            transition: opacity 0.35s ease;
+            -webkit-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+            color: rgba(255, 255, 255, 0.95);
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+            letter-spacing: 1px;
+            pointer-events: none;
+        }
+
+        .switch .slider .play-text {
+            opacity: 1;
+        }
+
+        .switch .slider .pause-text {
+            opacity: 0;
+        }
+
+        .switch input:checked + .slider .play-text {
+            opacity: 0;
+        }
+
+        .switch input:checked + .slider .pause-text {
+            opacity: 1;
+        }
+
+        .switch .slider .ball {
+            background: linear-gradient(135deg, rgba(100, 150, 255, 0.95), rgba(150, 120, 255, 0.85));
+            height: 44px;
+            width: 44px;
+            border-radius: 50%;
+            position: absolute;
+            left: 4px;
+            top: 50%;
+            transform: translateY(-50%);
+            transition: left 0.35s ease, background 0.35s ease;
+            box-shadow: 0 4px 15px rgba(100, 150, 255, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .switch .slider .ball::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.2), transparent);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        .switch .slider .ball .icon {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: rgba(255, 255, 255, 0.95);
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.35s ease;
+            filter: drop-shadow(0 0 4px rgba(100, 150, 255, 0.4));
+        }
+
+        .switch input:checked + .slider {
+            background: linear-gradient(135deg, rgba(100, 160, 255, 0.7), rgba(150, 100, 255, 0.65));
+            border-color: rgba(150, 200, 255, 0.8);
+            box-shadow: 
+                0 0 40px rgba(100, 150, 255, 0.4),
+                0 10px 30px rgba(0, 0, 0, 0.3),
+                inset 0 1px 0 rgba(255, 255, 255, 0.25);
+        }
+
+        .switch input:checked + .slider .ball {
+            left: calc(100% - 48px);
+            background: linear-gradient(135deg, rgba(100, 160, 255, 1), rgba(150, 130, 255, 0.95));
+            box-shadow: 
+                0 0 30px rgba(100, 160, 255, 0.6),
+                0 8px 25px rgba(0, 0, 0, 0.3),
+                inset 0 1px 0 rgba(255, 255, 255, 0.5);
+        }
+
+        .switch input:checked + .slider .ball .icon {
+            transform: translate(-50%, -50%) rotate(360deg);
+        }
+
+        .switch input:focus + .slider {
+            box-shadow: 
+                0 0 40px rgba(100, 150, 255, 0.4),
+                0 8px 20px rgba(0, 0, 0, 0.3),
+                inset 0 1px 0 rgba(255, 255, 255, 0.2);
+        }
+
+        .control-btn.active:active {
+            transform: scale(1.1) translateY(-1px);
+            box-shadow: 
+                0 0 25px rgba(255, 140, 60, 0.7),
+                0 6px 15px rgba(255, 100, 50, 0.3),
+                inset 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Time display */
+        .time-display {
+            position: fixed;
+            top: 30px;
+            right: 30px;
+            background: linear-gradient(135deg, rgba(20, 15, 40, 0.85), rgba(10, 10, 30, 0.9));
+            padding: 18px 28px;
+            border-radius: 18px;
+            backdrop-filter: blur(20px);
+            color: white;
+            font-size: 28px;
+            font-weight: 300;
+            z-index: 100;
+            border: 1.5px solid rgba(100, 150, 255, 0.3);
+            letter-spacing: 1px;
+            box-shadow: 
+                0 8px 32px rgba(0, 0, 0, 0.3),
+                0 0 20px rgba(100, 150, 255, 0.1);
+        }
+
+        .time-label {
+            font-size: 11px;
+            opacity: 0.7;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: rgba(150, 180, 255, 0.9);
+        }
+
+        /* Speed indicator */
+        .speed-display {
+            position: fixed;
+            top: 30px;
+            left: 30px;
+            background: linear-gradient(135deg, rgba(20, 15, 40, 0.85), rgba(10, 10, 30, 0.9));
+            padding: 18px 28px;
+            border-radius: 18px;
+            backdrop-filter: blur(20px);
+            color: white;
+            z-index: 100;
+            border: 1.5px solid rgba(100, 150, 255, 0.3);
+            box-shadow: 
+                0 8px 32px rgba(0, 0, 0, 0.3),
+                0 0 20px rgba(100, 150, 255, 0.1);
+        }
+
+        .speed-value {
+            font-size: 24px;
+            font-weight: 300;
+            letter-spacing: 1px;
+        }
+
+        /* Birds */
+        .birds {
+            position: absolute;
+            width: 100%;
+            height: 50%;
+            top: 10%;
+            pointer-events: none;
+        }
+
+        .bird {
+            position: absolute;
+            opacity: 0;
+            transition: opacity 1s ease;
+            filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.4));
+        }
+
+        /* SVG Bird Styling */
+        .bird svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* More realistic wing flapping - up and down motion */
+        @keyframes flap {
+            0%, 100% { 
+                transform: translateY(0px) rotateZ(0deg);
+            }
+            25% { 
+                transform: translateY(-4px) rotateZ(2deg);
+            }
+            50% { 
+                transform: translateY(-6px) rotateZ(0deg);
+            }
+            75% { 
+                transform: translateY(-2px) rotateZ(-2deg);
+            }
+        }
+
+        .bird-body {
+            animation: flap 0.5s ease-in-out infinite;
+            transform-origin: center;
+        }
+
+        /* Smooth natural flying path */
+        @keyframes flyNatural {
+            0% { 
+                left: -80px; 
+                transform: translateY(0px) scaleX(1);
+            }
+            12% { 
+                transform: translateY(-20px) scaleX(1);
+            }
+            25% { 
+                transform: translateY(-30px) scaleX(1);
+            }
+            38% { 
+                transform: translateY(-20px) scaleX(1);
+            }
+            50% { 
+                transform: translateY(0px) scaleX(1);
+            }
+            62% { 
+                transform: translateY(10px) scaleX(1);
+            }
+            75% { 
+                transform: translateY(5px) scaleX(1);
+            }
+            88% { 
+                transform: translateY(-10px) scaleX(1);
+            }
+            100% { 
+                left: 110%; 
+                transform: translateY(0px) scaleX(1);
+            }
+        }
+
+        /* Flying from right to left (mirrored) */
+        @keyframes flyNaturalReverse {
+            0% { 
+                right: -80px; 
+                transform: translateY(0px) scaleX(-1);
+            }
+            12% { 
+                transform: translateY(-20px) scaleX(-1);
+            }
+            25% { 
+                transform: translateY(-30px) scaleX(-1);
+            }
+            38% { 
+                transform: translateY(-20px) scaleX(-1);
+            }
+            50% { 
+                transform: translateY(0px) scaleX(-1);
+            }
+            62% { 
+                transform: translateY(10px) scaleX(-1);
+            }
+            75% { 
+                transform: translateY(5px) scaleX(-1);
+            }
+            88% { 
+                transform: translateY(-10px) scaleX(-1);
+            }
+            100% { 
+                right: 110%; 
+                transform: translateY(0px) scaleX(-1);
+            }
+        }
+
+        .bird-1 { 
+            top: 12%; 
+            animation: flyNatural 30s linear infinite;
+        }
+        .bird-2 { 
+            top: 28%; 
+            animation: flyNaturalReverse 34s linear infinite; 
+            animation-delay: -8s;
+        }
+        .bird-3 { 
+            top: 18%; 
+            animation: flyNatural 28s linear infinite; 
+            animation-delay: -14s;
+        }
+        .bird-4 {
+            top: 35%;
+            animation: flyNaturalReverse 32s linear infinite;
+            animation-delay: -20s;
+        }
+        .bird-5 {
+            top: 22%;
+            animation: flyNatural 29s linear infinite;
+            animation-delay: -5s;
+        }
+        
+
+        /* Horizon glow */
+        .horizon-glow {
+            position: absolute;
+            bottom: 25%;
+            left: 0;
+            width: 100%;
+            height: 100px;
+            background: linear-gradient(
+                0deg,
+                rgba(255, 150, 50, 0.5) 0%,
+                transparent 100%
+            );
+            opacity: 0;
+            transition: opacity 0.5s ease, background 0.5s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="scene">
+        <div class="sky"></div>
+        <div class="atmosphere-top"></div>
+        <div class="atmosphere-mid"></div>
+        <div class="atmosphere-bottom"></div>
+        
+        <div class="stars"></div>
+        
+        <div class="sun-core-glow"></div>
+        <div class="sun-glow"></div>
+        <div class="sun"></div>
+        
+        <div class="lens-flare" id="lensFlare">
+            <div class="flare-circle" style="width: 80px; height: 80px; top: -40px; left: 60px; background: radial-gradient(circle, rgba(255,255,200,0.8), transparent);"></div>
+            <div class="flare-circle" style="width: 40px; height: 40px; top: 50px; left: 160px; background: radial-gradient(circle, rgba(255,240,200,0.5), transparent);"></div>
+            <div class="flare-circle" style="width: 60px; height: 60px; bottom: 20px; left: 180px; background: radial-gradient(circle, rgba(255,200,100,0.4), transparent);"></div>
+        </div>
+        
+        <div class="moon-glow" id="moonGlow"></div>
+        <div class="moon" id="moon">
+            <div class="moon-crater"></div>
+            <div class="moon-crater"></div>
+            <div class="moon-crater"></div>
+        </div>
+        
+        <div class="horizon-glow"></div>
+        
+        <div class="clouds">
+            <div class="cloud cloud-1"></div>
+            <div class="cloud cloud-2"></div>
+            <div class="cloud cloud-3"></div>
+            <div class="cloud cloud-4"></div>
+            <div class="cloud cloud-5"></div>
+        </div>
+        
+        <div class="birds">
+            <div class="bird bird-1">
+                <svg width="60" height="35" viewBox="0 0 60 35" fill="none" preserveAspectRatio="none">
+                    <defs>
+                        <linearGradient id="birdGrad1" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" style="stop-color:#1a1a1a;stop-opacity:0.9" />
+                            <stop offset="100%" style="stop-color:#0a0a0a;stop-opacity:0.95" />
+                        </linearGradient>
+                    </defs>
+                    <!-- Body -->
+                    <ellipse cx="30" cy="17" rx="10" ry="7" fill="url(#birdGrad1)"/>
+                    <!-- Head -->
+                    <circle cx="38" cy="15" r="4.5" fill="#0a0a0a"/>
+                    <!-- Eye -->
+                    <circle cx="40" cy="14" r="1.5" fill="#fff" opacity="0.8"/>
+                    <!-- Beak -->
+                    <path d="M 42 15 L 46 14.5" stroke="#333" stroke-width="1.5" stroke-linecap="round"/>
+                    <!-- Left wing -->
+                    <path d="M 20 17 Q 8 10 2 15 Q 5 18 15 20 Z" fill="#1a1a1a" opacity="0.85"/>
+                    <!-- Right wing -->
+                    <path d="M 40 17 Q 52 10 58 15 Q 55 18 45 20 Z" fill="#0a0a0a" opacity="0.95"/>
+                    <!-- Tail -->
+                    <path d="M 22 18 L 8 22 L 10 19 Z" fill="#0a0a0a" opacity="0.8"/>
+                    <!-- Wing detail lines -->
+                    <path d="M 25 17 Q 15 14 8 17" stroke="#2a2a2a" stroke-width="0.8" fill="none" opacity="0.6"/>
+                    <path d="M 35 17 Q 45 14 52 17" stroke="#1a1a1a" stroke-width="0.8" fill="none" opacity="0.5"/>
+                </svg>
+            </div>
+            
+            <div class="bird bird-2">
+                <svg width="55" height="32" viewBox="0 0 55 32" fill="none" preserveAspectRatio="none">
+                    <defs>
+                        <linearGradient id="birdGrad2" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" style="stop-color:#0a0a0a;stop-opacity:0.95" />
+                            <stop offset="100%" style="stop-color:#000;stop-opacity:1" />
+                        </linearGradient>
+                    </defs>
+                    <!-- Body -->
+                    <ellipse cx="28" cy="16" rx="9" ry="6.5" fill="url(#birdGrad2)"/>
+                    <!-- Head -->
+                    <circle cx="35" cy="14" r="4" fill="#000"/>
+                    <!-- Eye -->
+                    <circle cx="37" cy="13" r="1.2" fill="#fff" opacity="0.75"/>
+                    <!-- Beak -->
+                    <path d="M 39 14 L 43 13.5" stroke="#222" stroke-width="1.3" stroke-linecap="round"/>
+                    <!-- Left wing -->
+                    <path d="M 19 16 Q 6 9 1 14 Q 4 17 14 19 Z" fill="#0a0a0a" opacity="0.9"/>
+                    <!-- Right wing -->
+                    <path d="M 37 16 Q 50 9 54 14 Q 51 17 41 19 Z" fill="#000" opacity="0.98"/>
+                    <!-- Tail -->
+                    <path d="M 20 17 L 5 21 L 7 18 Z" fill="#000" opacity="0.85"/>
+                </svg>
+            </div>
+            
+            <div class="bird bird-3">
+                <svg width="62" height="38" viewBox="0 0 62 38" fill="none" preserveAspectRatio="none">
+                    <defs>
+                        <linearGradient id="birdGrad3" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" style="stop-color:#1a1a1a;stop-opacity:0.88" />
+                            <stop offset="100%" style="stop-color:#0a0a0a;stop-opacity:0.95" />
+                        </linearGradient>
+                    </defs>
+                    <!-- Body -->
+                    <ellipse cx="31" cy="19" rx="11" ry="7.5" fill="url(#birdGrad3)"/>
+                    <!-- Head -->
+                    <circle cx="40" cy="17" r="4.8" fill="#0a0a0a"/>
+                    <!-- Eye -->
+                    <circle cx="42" cy="16" r="1.6" fill="#fff" opacity="0.8"/>
+                    <!-- Beak -->
+                    <path d="M 44.5 17 L 48.5 16" stroke="#333" stroke-width="1.6" stroke-linecap="round"/>
+                    <!-- Left wing (longer for gliding) -->
+                    <path d="M 21 19 Q 6 11 0 18 Q 3 21 16 23 Z" fill="#1a1a1a" opacity="0.85"/>
+                    <!-- Right wing -->
+                    <path d="M 41 19 Q 56 11 62 18 Q 59 21 46 23 Z" fill="#0a0a0a" opacity="0.95"/>
+                    <!-- Tail spread -->
+                    <path d="M 23 20 Q 12 26 8 24 L 10 19 Z" fill="#0a0a0a" opacity="0.8"/>
+                    <!-- Wing feather details -->
+                    <path d="M 28 19 Q 16 15 8 19" stroke="#2a2a2a" stroke-width="1" fill="none" opacity="0.5"/>
+                    <path d="M 34 19 Q 46 15 54 19" stroke="#1a1a1a" stroke-width="1" fill="none" opacity="0.4"/>
+                </svg>
+            </div>
+            
+            <div class="bird bird-4">
+                <svg width="58" height="34" viewBox="0 0 58 34" fill="none" preserveAspectRatio="none">
+                    <defs>
+                        <linearGradient id="birdGrad4" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" style="stop-color:#0a0a0a;stop-opacity:0.92" />
+                            <stop offset="100%" style="stop-color:#000;stop-opacity:0.98" />
+                        </linearGradient>
+                    </defs>
+                    <!-- Body -->
+                    <ellipse cx="29" cy="17" rx="9.5" ry="6.8" fill="url(#birdGrad4)"/>
+                    <!-- Head -->
+                    <circle cx="37" cy="15" r="4.2" fill="#000"/>
+                    <!-- Eye -->
+                    <circle cx="39" cy="14" r="1.4" fill="#fff" opacity="0.7"/>
+                    <!-- Beak -->
+                    <path d="M 41 15 L 45 14.3" stroke="#222" stroke-width="1.4" stroke-linecap="round"/>
+                    <!-- Left wing -->
+                    <path d="M 20 17 Q 7 10 2 16 Q 5 19 15 21 Z" fill="#0a0a0a" opacity="0.88"/>
+                    <!-- Right wing -->
+                    <path d="M 38 17 Q 51 10 56 16 Q 53 19 43 21 Z" fill="#000" opacity="0.96"/>
+                    <!-- Tail -->
+                    <path d="M 21 18 L 6 23 L 8 19 Z" fill="#000" opacity="0.82"/>
+                </svg>
+            </div>
+            
+            <div class="bird bird-5">
+                <svg width="64" height="36" viewBox="0 0 64 36" fill="none" preserveAspectRatio="none">
+                    <defs>
+                        <linearGradient id="birdGrad5" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" style="stop-color:#1a1a1a;stop-opacity:0.9" />
+                            <stop offset="100%" style="stop-color:#0a0a0a;stop-opacity:0.95" />
+                        </linearGradient>
+                    </defs>
+                    <!-- Body -->
+                    <ellipse cx="32" cy="18" rx="11" ry="7" fill="url(#birdGrad5)"/>
+                    <!-- Head -->
+                    <circle cx="41" cy="16" r="4.5" fill="#0a0a0a"/>
+                    <!-- Eye -->
+                    <circle cx="43" cy="15" r="1.5" fill="#fff" opacity="0.8"/>
+                    <!-- Beak -->
+                    <path d="M 45.5 16 L 49.5 15" stroke="#333" stroke-width="1.5" stroke-linecap="round"/>
+                    <!-- Left wing (dynamic) -->
+                    <path d="M 22 18 Q 7 10 1 17 Q 4 20 17 22 Z" fill="#1a1a1a" opacity="0.85"/>
+                    <!-- Right wing -->
+                    <path d="M 42 18 Q 57 10 63 17 Q 60 20 47 22 Z" fill="#0a0a0a" opacity="0.95"/>
+                    <!-- Tail -->
+                    <path d="M 24 19 L 9 24 L 11 20 Z" fill="#0a0a0a" opacity="0.8"/>
+                    <!-- Wing highlights -->
+                    <path d="M 30 18 Q 17 14 8 18" stroke="#2a2a2a" stroke-width="0.9" fill="none" opacity="0.5"/>
+                    <path d="M 34 18 Q 47 14 56 18" stroke="#1a1a1a" stroke-width="0.9" fill="none" opacity="0.4"/>
+                </svg>
+            </div>
+        </div>
+        
+        <div class="cityscape" id="cityscape">
+            <div class="city-haze-back" style="position: absolute; bottom: 0; left: 0; right: 0; height: 120%; background: linear-gradient(180deg, transparent 0%, rgba(100, 120, 150, 0.15) 40%, rgba(80, 100, 130, 0.25) 70%, rgba(60, 80, 110, 0.35) 100%); pointer-events: none; z-index: 10;"></div>
+            <div id="city-buildings"></div>
+            <div class="building-shadow"></div>
+            <div class="street-lights" id="streetLights"></div>
+            <div class="city-ground"></div>
+            <div class="city-haze-front" style="position: absolute; bottom: 0; left: 0; right: 0; height: 100%; background: linear-gradient(180deg, transparent 0%, transparent 60%, rgba(40, 50, 70, 0.15) 100%); pointer-events: none; z-index: 45;"></div>
+        </div>
+        
+        <div class="water">
+            <div class="water-surface"></div>
+            <div class="sun-reflection" id="sunReflection"></div>
+            <svg style="position: absolute; width: 100%; height: 100%; top: 0; left: 0;" id="waveSvg">
+                <defs>
+                    <pattern id="wave" x="0" y="0" width="120" height="60" patternUnits="userSpaceOnUse">
+                        <path d="M0,30 Q30,10 60,30 T120,30" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="1" opacity="0.8"/>
+                        <path d="M0,40 Q30,20 60,40 T120,40" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="1" opacity="0.5"/>
+                    </pattern>
+                </defs>
+                <rect width="100%" height="100%" fill="url(#wave)"/>
+            </svg>
+            <div class="wave"></div>
+            <div class="wave"></div>
+            <div class="wave"></div>
+        </div>
+    </div>
+    
+    <div class="time-display">
+        <div class="time-label">Current Time</div>
+        <div id="time">6:00 AM</div>
+    </div>
+    
+    <div class="speed-display">
+        <div class="time-label">Speed</div>
+        <div class="speed-value" id="speed">1x</div>
+    </div>
+    
+    <div class="controls">
+        <button class="control-btn" id="reverseBtn" title="Reverse">⏪</button>
+        <button class="control-btn" id="slowBtn" title="Slow Down">🐢</button>
+        
+        <label class="switch" id="playPauseSwitch">
+            <input type="checkbox" id="playPauseCheckbox" checked />
+            <span class="slider">
+                <span class="title play-text">Play</span>
+                <span class="title pause-text">Pause</span>
+                <span class="ball">
+                    <span class="icon">
+                        <svg class="w-6 h-6" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24">
+                            <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 18V6l8 6-8 6Z"></path>
+                        </svg>
+                    </span>
+                </span>
+            </span>
+        </label>
+        
+        <button class="control-btn" id="fastBtn" title="Speed Up">🐇</button>
+        <button class="control-btn" id="forwardBtn" title="Forward">⏩</button>
+    </div>
+
+    <!-- <div class="theory">
+        <strong>Sunrise &amp; Sunset — Real Theory</strong>
+        <p>
+            Sunrise and sunset are caused by Earth's rotation: the Sun appears to travel across the sky as the planet turns. The exact
+            time and path depend on latitude, axial tilt (season), and the observer's longitude. Atmospheric refraction makes the Sun
+            visible slightly before geometric sunrise and slightly after geometric sunset, creating extended twilight.
+        </p>
+        <p>
+            This demo maps the current local time to a smooth arc across the sky so the Sun and Moon move continuously (not in steps).
+            For fully accurate azimuth/elevation you would provide latitude/longitude and use solar position formulas.
+        </p>
+    </div> -->
+
+    <script>
+        // Scene elements
+        const sky = document.querySelector('.sky');
+        const atmosphereTop = document.querySelector('.atmosphere-top');
+        const atmosphereMid = document.querySelector('.atmosphere-mid');
+        const atmosphereBottom = document.querySelector('.atmosphere-bottom');
+        const sun = document.querySelector('.sun');
+        const sunGlow = document.querySelector('.sun-glow');
+        const sunCoreGlow = document.querySelector('.sun-core-glow');
+        const lensFlare = document.getElementById('lensFlare');
+        const moon = document.getElementById('moon');
+        const moonGlow = document.getElementById('moonGlow');
+        const stars = document.querySelector('.stars');
+        const clouds = document.querySelectorAll('.cloud');
+        const waterSurface = document.querySelector('.water-surface');
+        const sunReflection = document.getElementById('sunReflection');
+        const horizonGlow = document.querySelector('.horizon-glow');
+        const birds = document.querySelectorAll('.bird');
+        const timeDisplay = document.getElementById('time');
+        const speedDisplay = document.getElementById('speed');
+        const cityscape = document.getElementById('cityscape');
+        
+        // Control buttons
+        const playPauseCheckbox = document.getElementById('playPauseCheckbox');
+        const fastBtn = document.getElementById('fastBtn');
+        const slowBtn = document.getElementById('slowBtn');
+        const reverseBtn = document.getElementById('reverseBtn');
+        const forwardBtn = document.getElementById('forwardBtn');
+        
+        // Animation state
+        function getLocalTimeHours() {
+            const now = new Date();
+            return now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600 + now.getMilliseconds() / 3600000;
+        }
+
+        let time = getLocalTimeHours(); // current time in hours (0-24)
+        let isPlaying = playPauseCheckbox.checked; // sync with checkbox initial state
+        let speed = 1;
+        let direction = 1;
+        let lastTimestamp = 0;
+        let isRealTime = true; // use the real local clock to drive sun/moon
+        let pausedTime = null;
+        
+        // Create stars with varying brightness
+        function createStars() {
+            for (let i = 0; i < 100; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                const brightness = Math.random();
+                if (brightness > 0.8) star.classList.add('bright');
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                const size = Math.random() * 2.5 + 1;
+                star.style.width = star.style.height = size + 'px';
+                star.style.animationDelay = Math.random() * 3 + 's';
+                stars.appendChild(star);
+            }
+        }
+        
+        // Create city buildings with more variety
+        function createCity() {
+            const cityBuildings = document.getElementById('city-buildings');
+            if (!cityBuildings) return;
+            
+            // Layer 1: Distant background buildings (45 buildings - better spacing)
+            for (let i = 0; i < 45; i++) {
+                const building = document.createElement('div');
+                building.className = 'building mid-rise';
+                const height = 50 + Math.random() * 90;
+                const width = 8 + Math.random() * 12;
+                building.style.width = width + 'px';
+                building.style.height = height + 'px';
+                building.style.left = (i * 2.2 + Math.random() * 1) + '%';
+                building.style.bottom = '0';
+                building.style.position = 'absolute';
+                building.style.zIndex = '11';
+                building.style.opacity = '0.5';
+                building.style.filter = 'blur(0.6px)';
+                
+                const windowCount = Math.floor((height * width) / 240);
+                for (let j = 0; j < windowCount; j++) {
+                    const window = document.createElement('div');
+                    window.className = 'window-glow';
+                    window.style.width = '1.5px';
+                    window.style.height = '2px';
+                    window.style.left = (Math.random() * (width - 2) + 1) + 'px';
+                    window.style.top = (Math.random() * (height - 6) + 2) + 'px';
+                    if (Math.random() > 0.5) window.dataset.lit = 'true';
+                    building.appendChild(window);
+                }
+                cityBuildings.appendChild(building);
+            }
+            
+            // Layer 2: Mid-distance buildings (35 buildings - varied heights)
+            for (let i = 0; i < 35; i++) {
+                const building = document.createElement('div');
+                building.className = 'building mid-rise';
+                const height = 140 + Math.random() * 120;
+                const width = 14 + Math.random() * 16;
+                building.style.width = width + 'px';
+                building.style.height = height + 'px';
+                building.style.left = (i * 2.8 + Math.random() * 1.2) + '%';
+                building.style.bottom = '0';
+                building.style.position = 'absolute';
+                building.style.zIndex = (20 + Math.floor(i / 8));
+                building.style.opacity = '0.75';
+                
+                const windowCount = Math.floor((height * width) / 150);
+                for (let j = 0; j < windowCount; j++) {
+                    const window = document.createElement('div');
+                    window.className = 'window-glow';
+                    window.style.width = '2px';
+                    window.style.height = '2.5px';
+                    window.style.left = (Math.random() * (width - 3) + 1) + 'px';
+                    window.style.top = (Math.random() * (height - 8) + 2) + 'px';
+                    if (Math.random() > 0.4) window.dataset.lit = 'true';
+                    building.appendChild(window);
+                }
+                cityBuildings.appendChild(building);
+            }
+            
+            // Center piece: Burj Khalifa (540px)
+            const burjKhalifa = document.createElement('div');
+            burjKhalifa.className = 'building burj-khalifa';
+            burjKhalifa.style.width = '36px';
+            burjKhalifa.style.height = '540px';
+            burjKhalifa.style.left = '50%';
+            burjKhalifa.style.transform = 'translateX(-50%)';
+            burjKhalifa.style.bottom = '0';
+            burjKhalifa.style.position = 'absolute';
+            burjKhalifa.style.zIndex = '40';
+            
+            for (let floor = 0; floor < 130; floor++) {
+                const progress = floor / 130;
+                const taperFactor = 1 - (progress * progress * 0.75);
+                const windowsPerFloor = Math.max(2, Math.round(10 * taperFactor));
+                
+                for (let w = 0; w < windowsPerFloor; w++) {
+                    const window = document.createElement('div');
+                    window.className = 'window-glow burj-window';
+                    window.style.width = '3px';
+                    window.style.height = '4px';
+                    window.style.left = (18 - (windowsPerFloor * 2)) + (w * 3.5) + 'px';
+                    window.style.top = (540 - (floor * 4.15)) + 'px';
+                    window.style.borderRadius = '50%';
+                    window.dataset.lit = 'true';
+                    window.dataset.burjLight = 'true';
+                    burjKhalifa.appendChild(window);
+                }
+            }
+            cityBuildings.appendChild(burjKhalifa);
+            
+            // Surrounding tall towers (10 towers)
+            const towers = [
+                { x: -22, height: 450, width: 40 },
+                { x: -35, height: 410, width: 32 },
+                { x: -12, height: 430, width: 36 },
+                { x: -48, height: 370, width: 28 },
+                { x: -60, height: 340, width: 24 },
+                { x: 22, height: 445, width: 40 },
+                { x: 35, height: 405, width: 32 },
+                { x: 12, height: 425, width: 36 },
+                { x: 48, height: 365, width: 28 },
+                { x: 60, height: 335, width: 24 }
+            ];
+            
+            towers.forEach((tower, idx) => {
+                const building = document.createElement('div');
+                building.className = 'building distinctive-tower';
+                building.style.width = tower.width + 'px';
+                building.style.height = tower.height + 'px';
+                building.style.left = 'calc(50% + ' + (tower.x * 10) + 'px)';
+                building.style.transform = 'translateX(-50%)';
+                building.style.bottom = '0';
+                building.style.position = 'absolute';
+                building.style.zIndex = '38';
+                
+                const windowsPerRow = Math.floor(tower.width / 5);
+                const totalWindows = Math.floor(tower.height / 6);
+                
+                for (let r = 0; r < totalWindows; r++) {
+                    for (let c = 0; c < windowsPerRow; c++) {
+                        const window = document.createElement('div');
+                        window.className = 'window-glow';
+                        window.style.width = '2.5px';
+                        window.style.height = '3px';
+                        window.style.left = (2 + c * 4.5) + 'px';
+                        window.style.top = (2 + r * 6) + 'px';
+                        window.style.borderRadius = '50%';
+                        if (Math.random() > 0.3) window.dataset.lit = 'true';
+                        building.appendChild(window);
+                    }
+                }
+                cityBuildings.appendChild(building);
+            });
+            
+            // Layer 3: Foreground buildings (20 buildings)
+            for (let i = 0; i < 20; i++) {
+                const building = document.createElement('div');
+                building.className = 'building mid-rise';
+                const height = 150 + Math.random() * 130;
+                const width = 14 + Math.random() * 16;
+                building.style.width = width + 'px';
+                building.style.height = height + 'px';
+                building.style.left = (i * 5 + Math.random() * 2) + '%';
+                building.style.bottom = '0';
+                building.style.position = 'absolute';
+                building.style.zIndex = (35 + Math.floor(i / 3));
+                building.style.opacity = '0.85';
+                
+                const windowCount = Math.floor((height * width) / 130);
+                for (let j = 0; j < windowCount; j++) {
+                    const window = document.createElement('div');
+                    window.className = 'window-glow';
+                    window.style.width = '2px';
+                    window.style.height = '2.5px';
+                    window.style.left = (Math.random() * (width - 3) + 1) + 'px';
+                    window.style.top = (Math.random() * (height - 8) + 2) + 'px';
+                    if (Math.random() > 0.38) window.dataset.lit = 'true';
+                    building.appendChild(window);
+                }
+                cityBuildings.appendChild(building);
+            }
+        }
+        
+        // Create street lights for realistic ground level
+        function createStreetLights() {
+            const streetLightsContainer = document.getElementById('streetLights');
+            if (!streetLightsContainer) return;
+            
+            // Create distributed street lights across the width
+            for (let i = 0; i < 35; i++) {
+                const light = document.createElement('div');
+                light.className = 'street-light';
+                light.style.left = (i * 2.85 + Math.random() * 1) + '%';
+                light.dataset.lit = 'true';
+                streetLightsContainer.appendChild(light);
+            }
+        }
+        
+        const phases = {
+            night: {
+                sky: 'linear-gradient(180deg, #0a0a20 0%, #1a1a3e 40%, #2d2d5a 80%, #3a3a6a 100%)',
+                atmos_top: 'linear-gradient(180deg, rgba(10,10,32,0.3) 0%, transparent 100%)',
+                atmos_mid: 'linear-gradient(180deg, rgba(20,20,50,0.2) 0%, transparent 100%)',
+                atmos_bottom: 'linear-gradient(180deg, rgba(15,15,35,0.1) 0%, transparent 100%)',
+                sun: { visible: false },
+                moon: { visible: true, top: '20%', glow: 0.7 },
+                stars: 1,
+                clouds: 'rgba(80, 80, 120, 0.2)',
+                water: 'linear-gradient(180deg, #0a1628 0%, #152238 100%)',
+                glow: 0,
+                birds: 0,
+                windows: 0.85
+            },
+            dawn: {
+                sky: 'linear-gradient(180deg, #1a0a2e 0%, #3d1a5c 20%, #6b2d4e 40%, #a85566 70%, #ff8066 100%)',
+                atmos_top: 'linear-gradient(180deg, rgba(100,20,60,0.3) 0%, transparent 100%)',
+                atmos_mid: 'linear-gradient(180deg, rgba(150,60,80,0.2) 0%, transparent 100%)',
+                atmos_bottom: 'linear-gradient(180deg, rgba(200,100,100,0.1) 0%, transparent 100%)',
+                sun: { visible: true, top: '88%', color: '#ff4500', shadow: 'rgba(255, 100, 50, 0.9)' },
+                moon: { visible: false },
+                stars: 0.3,
+                clouds: 'rgba(255, 180, 150, 0.6)',
+                water: 'linear-gradient(180deg, #2a3a5a 0%, #ff7755 100%)',
+                glow: 1,
+                birds: 0.2,
+                windows: 0.4
+            },
+            sunrise: {
+                sky: 'linear-gradient(180deg, #5a6cc2 0%, #8b8fd9 20%, #ffaa66 60%, #ff7744 100%)',
+                atmos_top: 'linear-gradient(180deg, rgba(120,100,180,0.3) 0%, transparent 100%)',
+                atmos_mid: 'linear-gradient(180deg, rgba(180,140,140,0.2) 0%, transparent 100%)',
+                atmos_bottom: 'linear-gradient(180deg, rgba(220,150,120,0.1) 0%, transparent 100%)',
+                sun: { visible: true, top: '72%', color: '#ffd700', shadow: 'rgba(255, 200, 50, 0.8)' },
+                moon: { visible: false },
+                stars: 0,
+                clouds: 'rgba(255, 240, 200, 0.85)',
+                water: 'linear-gradient(180deg, #4a8aaa 0%, #ffaa77 100%)',
+                glow: 0.6,
+                birds: 0.8,
+                windows: 0.15
+            },
+            morning: {
+                sky: 'linear-gradient(180deg, #2e8cff 0%, #87ceeb 40%, #b0e0e6 100%)',
+                atmos_top: 'linear-gradient(180deg, rgba(150,180,255,0.2) 0%, transparent 100%)',
+                atmos_mid: 'linear-gradient(180deg, rgba(180,210,255,0.15) 0%, transparent 100%)',
+                atmos_bottom: 'linear-gradient(180deg, rgba(200,230,255,0.1) 0%, transparent 100%)',
+                sun: { visible: true, top: '45%', color: '#ffee99', shadow: 'rgba(255, 230, 150, 0.7)' },
+                moon: { visible: false },
+                stars: 0,
+                clouds: 'rgba(255, 255, 255, 0.95)',
+                water: 'linear-gradient(180deg, #3a9bc0 0%, #6ec5e8 100%)',
+                glow: 0,
+                birds: 1,
+                windows: 0.05
+            },
+            noon: {
+                sky: 'linear-gradient(180deg, #0088dd 0%, #4db8ff 50%, #87ceeb 100%)',
+                atmos_top: 'linear-gradient(180deg, rgba(160,200,255,0.15) 0%, transparent 100%)',
+                atmos_mid: 'linear-gradient(180deg, rgba(180,220,255,0.1) 0%, transparent 100%)',
+                atmos_bottom: 'linear-gradient(180deg, rgba(200,240,255,0.05) 0%, transparent 100%)',
+                sun: { visible: true, top: '8%', color: '#fffacd', shadow: 'rgba(255, 255, 200, 0.5)' },
+                moon: { visible: false },
+                stars: 0,
+                clouds: 'rgba(255, 255, 255, 0.98)',
+                water: 'linear-gradient(180deg, #1e90ff 0%, #5fb3e8 100%)',
+                glow: 0,
+                birds: 0.5,
+                windows: 0
+            },
+            afternoon: {
+                sky: 'linear-gradient(180deg, #4a90c2 0%, #87ceeb 40%, #ffdd99 100%)',
+                atmos_top: 'linear-gradient(180deg, rgba(150,180,220,0.2) 0%, transparent 100%)',
+                atmos_mid: 'linear-gradient(180deg, rgba(180,200,230,0.15) 0%, transparent 100%)',
+                atmos_bottom: 'linear-gradient(180deg, rgba(200,220,240,0.1) 0%, transparent 100%)',
+                sun: { visible: true, top: '38%', color: '#ffdd55', shadow: 'rgba(255, 220, 100, 0.65)' },
+                moon: { visible: false },
+                stars: 0,
+                clouds: 'rgba(255, 250, 235, 0.9)',
+                water: 'linear-gradient(180deg, #3a8aa0 0%, #7ac5e0 100%)',
+                glow: 0.1,
+                birds: 0.7,
+                windows: 0
+            },
+            sunset: {
+                sky: 'linear-gradient(180deg, #5a3060 0%, #8b4470 25%, #ff6666 50%, #ff9944 100%)',
+                atmos_top: 'linear-gradient(180deg, rgba(150,80,100,0.3) 0%, transparent 100%)',
+                atmos_mid: 'linear-gradient(180deg, rgba(200,120,100,0.2) 0%, transparent 100%)',
+                atmos_bottom: 'linear-gradient(180deg, rgba(220,150,120,0.1) 0%, transparent 100%)',
+                sun: { visible: true, top: '80%', color: '#ff5533', shadow: 'rgba(255, 80, 40, 0.9)' },
+                moon: { visible: false },
+                stars: 0.1,
+                clouds: 'rgba(255, 150, 120, 0.75)',
+                water: 'linear-gradient(180deg, #4a3a6a 0%, #ff8855 100%)',
+                glow: 1,
+                birds: 0.1,
+                windows: 0.5
+            },
+            dusk: {
+                sky: 'linear-gradient(180deg, #1a0a2e 0%, #4a2a5c 30%, #8a4a6e 60%, #aa6a88 100%)',
+                atmos_top: 'linear-gradient(180deg, rgba(80,30,60,0.3) 0%, transparent 100%)',
+                atmos_mid: 'linear-gradient(180deg, rgba(120,50,80,0.2) 0%, transparent 100%)',
+                atmos_bottom: 'linear-gradient(180deg, rgba(150,80,100,0.1) 0%, transparent 100%)',
+                sun: { visible: false },
+                moon: { visible: true, top: '25%', glow: 0.8 },
+                stars: 0.6,
+                clouds: 'rgba(150, 100, 140, 0.4)',
+                water: 'linear-gradient(180deg, #1a2a4a 0%, #8a5a7a 100%)',
+                glow: 0.7,
+                birds: 0,
+                windows: 0.75
+            }
+        };
+        
+        // Get phase based on time
+        function getPhase(t) {
+            if (t >= 0 && t < 5) return { phase: 'night', progress: t / 5 };
+            if (t >= 5 && t < 6) return { phase: 'dawn', progress: (t - 5) };
+            if (t >= 6 && t < 7) return { phase: 'sunrise', progress: (t - 6) };
+            if (t >= 7 && t < 11) return { phase: 'morning', progress: (t - 7) / 4 };
+            if (t >= 11 && t < 13) return { phase: 'noon', progress: (t - 11) / 2 };
+            if (t >= 13 && t < 17) return { phase: 'afternoon', progress: (t - 13) / 4 };
+            if (t >= 17 && t < 19) return { phase: 'sunset', progress: (t - 17) / 2 };
+            if (t >= 19 && t < 21) return { phase: 'dusk', progress: (t - 19) / 2 };
+            return { phase: 'night', progress: (t - 21) / 3 };
+        }
+        
+        // Interpolate between two values
+        function lerp(a, b, t) {
+            return a + (b - a) * t;
+        }
+        
+        // Interpolate between two colors (RGB)
+        function lerpColor(color1, color2, t) {
+            const c1 = parseInt(color1.substr(1), 16);
+            const c2 = parseInt(color2.substr(1), 16);
+            
+            const r1 = (c1 >> 16) & 255;
+            const g1 = (c1 >> 8) & 255;
+            const b1 = c1 & 255;
+            
+            const r2 = (c2 >> 16) & 255;
+            const g2 = (c2 >> 8) & 255;
+            const b2 = c2 & 255;
+            
+            const r = Math.round(lerp(r1, r2, t));
+            const g = Math.round(lerp(g1, g2, t));
+            const b = Math.round(lerp(b1, b2, t));
+            
+            return '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
+        }
+        
+        // Update scene based on time
+        function updateScene() {
+            const { phase, progress } = getPhase(time);
+            const currentPhase = phases[phase];
+            
+            // Get next phase for smooth interpolation
+            const phaseNames = Object.keys(phases);
+            const currentIndex = phaseNames.indexOf(phase);
+            const nextPhase = phases[phaseNames[(currentIndex + 1) % phaseNames.length]];
+            
+            // Smooth interpolation between phases
+            const phaseProgress = Math.min(progress, 0.3); // Only interpolate in the first 30% of phase
+            
+            // Update sky
+            sky.style.background = currentPhase.sky;
+            atmosphereTop.style.background = currentPhase.atmos_top;
+            atmosphereMid.style.background = currentPhase.atmos_mid;
+            atmosphereBottom.style.background = currentPhase.atmos_bottom;
+            
+            // Update sun
+            if (currentPhase.sun.visible) {
+                sun.style.opacity = 1;
+                sun.style.top = currentPhase.sun.top;
+                sun.style.background = currentPhase.sun.color;
+                
+                // Sun glow
+                sunGlow.style.opacity = 0.8;
+                sunGlow.style.top = currentPhase.sun.top;
+                sunGlow.style.width = '200px';
+                sunGlow.style.height = '200px';
+                sunGlow.style.background = `radial-gradient(circle, ${currentPhase.sun.shadow} 0%, transparent 100%)`;
+                
+                // Sun core glow
+                sunCoreGlow.style.opacity = 0.6;
+                sunCoreGlow.style.top = currentPhase.sun.top;
+                sunCoreGlow.style.width = '300px';
+                sunCoreGlow.style.height = '300px';
+                sunCoreGlow.style.background = `radial-gradient(circle, rgba(255, 150, 80, 0.4) 0%, transparent 100%)`;
+                
+                // Lens flare
+                if (time >= 5.5 && time <= 6.5) {
+                    lensFlare.style.opacity = Math.min(0.8, (time - 5.5) * 2);
+                } else if (time >= 17.5 && time <= 18.5) {
+                    lensFlare.style.opacity = Math.min(0.8, (18.5 - time) * 2);
+                } else {
+                    lensFlare.style.opacity = 0;
+                }
+                lensFlare.style.top = currentPhase.sun.top;
+            } else {
+                sun.style.opacity = 0;
+                sunGlow.style.opacity = 0;
+                sunCoreGlow.style.opacity = 0;
+                lensFlare.style.opacity = 0;
+            }
+            
+            // Update moon
+            if (currentPhase.moon.visible) {
+                moon.style.opacity = 1;
+                moon.style.top = currentPhase.moon.top;
+                moonGlow.style.opacity = currentPhase.moon.glow;
+                moonGlow.style.top = currentPhase.moon.top;
+            } else {
+                moon.style.opacity = 0;
+                moonGlow.style.opacity = 0;
+            }
+            
+            // Update stars
+            stars.style.opacity = currentPhase.stars;
+            
+            // Update clouds
+            clouds.forEach(cloud => {
+                cloud.style.background = currentPhase.clouds;
+            });
+            
+            // Update water
+            waterSurface.style.background = currentPhase.water;
+            
+            // Update sun reflection
+            if (currentPhase.sun.visible) {
+                sunReflection.style.opacity = lerp(0.3, 0.8, 1 - Math.abs(time % 24 - 12) / 6);
+            } else {
+                sunReflection.style.opacity = 0;
+            }
+            
+            // Update horizon glow
+            horizonGlow.style.opacity = currentPhase.glow;
+            if (time >= 17) {
+                horizonGlow.style.background = 'linear-gradient(0deg, rgba(255, 100, 50, 0.7) 0%, transparent 100%)';
+            } else {
+                horizonGlow.style.background = 'linear-gradient(0deg, rgba(255, 200, 100, 0.6) 0%, transparent 100%)';
+            }
+            
+            // Update birds
+            birds.forEach(bird => {
+                bird.style.opacity = currentPhase.birds;
+            });
+            
+            // Update window lights - use CSS opacity variable instead of DOM query
+            const windowOpacity = currentPhase.windows;
+            const burjDayMode = (time >= 7 && time < 17);
+            
+            // Calculate street light opacity
+            let streetLightOpacity = 0;
+            if (time < 6 || time >= 18) {
+                streetLightOpacity = 1;
+            } else if (time >= 6 && time < 7) {
+                streetLightOpacity = Math.max(0, 1 - (time - 6) * 1.5);
+            } else if (time >= 5.5 && time < 6) {
+                streetLightOpacity = (time - 5.5) * 2;
+            } else if (time >= 17 && time < 18) {
+                streetLightOpacity = (time - 17) * 1.5;
+            }
+            
+            const root = document.documentElement;
+            root.style.setProperty('--window-opacity', windowOpacity);
+            root.style.setProperty('--burj-day-mode', burjDayMode ? '0' : String(Math.min(1, windowOpacity * 1.2)));
+            root.style.setProperty('--street-light-opacity', streetLightOpacity);
+
+            // Compute and apply continuous sun/moon positions based on time
+            computeSunMoonPositions(time);
+
+            updateTimeDisplay();
+        }
+
+        // Compute smooth sun and moon positions (simple arc model)
+        function computeSunMoonPositions(t) {
+            // day window used for the sun arc (approx). For more accuracy use sunrise/sunset algorithms.
+            const dayStart = 6; // 6:00
+            const dayEnd = 18; // 18:00
+
+            // Normalize sun progress across the day (0..1). If outside daytime, the sun is below horizon.
+            let sunVisible = (t >= dayStart && t <= dayEnd);
+            let sunT = (t - dayStart) / (dayEnd - dayStart);
+            sunT = Math.max(0, Math.min(1, sunT));
+
+            // X: left(0%) -> right(100%). Y: use a sine arc so it's highest at mid-day.
+            const sunX = sunT * 100;
+            const sunY = 85 - Math.sin(Math.PI * sunT) * 75; // produces horizon (~85%) -> top (~10%) -> horizon
+
+            // Apply to sun elements
+            sun.style.left = sunX + '%';
+            sun.style.top = sunY + '%';
+            sunGlow.style.left = sunX + '%';
+            sunGlow.style.top = sunY + '%';
+            sunCoreGlow.style.left = sunX + '%';
+            sunCoreGlow.style.top = sunY + '%';
+            lensFlare.style.left = sunX + '%';
+            lensFlare.style.top = sunY + '%';
+
+            // If the sun is near the horizon, lower its z-index so buildings occlude it
+            if (sunY > 72) {
+                sun.style.zIndex = 5;
+                sunGlow.style.zIndex = 3;
+                sunCoreGlow.style.zIndex = 2;
+            } else {
+                sun.style.zIndex = 8;
+                sunGlow.style.zIndex = 1;
+                sunCoreGlow.style.zIndex = 0;
+            }
+
+            // Moon: roughly opposite the sun. Night runs from 18 -> next day 6 (12 hours)
+            let moonT;
+            if (t >= dayEnd) {
+                moonT = (t - dayEnd) / 12; // 18..24 -> 0..0.5
+            } else {
+                moonT = (t + (24 - dayEnd)) / 12; // 0..6 -> 0.5..1
+            }
+            moonT = (moonT % 1 + 1) % 1; // wrap to 0..1
+
+            const moonX = moonT * 100;
+            const moonY = 85 - Math.sin(Math.PI * moonT) * 75;
+
+            moon.style.left = moonX + '%';
+            moon.style.top = moonY + '%';
+            moonGlow.style.left = moonX + '%';
+            moonGlow.style.top = moonY + '%';
+
+            // Moon visibility: show when sun not visible (approx.)
+            moon.style.opacity = sunVisible ? 0 : 1;
+            moonGlow.style.opacity = sunVisible ? 0 : 0.7;
+        }
+        
+        // Format time for display
+        function updateTimeDisplay() {
+            const hours = Math.floor(time);
+            const minutes = Math.floor((time % 1) * 60);
+            const period = hours >= 12 ? 'PM' : 'AM';
+            const displayHours = hours % 12 || 12;
+            timeDisplay.textContent = `${displayHours}:${minutes.toString().padStart(2, '0')} ${period}`;
+        }
+        
+        // Animation loop
+        function animate(timestamp) {
+            if (!lastTimestamp) {
+                lastTimestamp = timestamp;
+                updateScene();
+                requestAnimationFrame(animate);
+                return;
+            }
+            
+            const rawDeltaTime = timestamp - lastTimestamp;
+            const deltaTime = Math.min(rawDeltaTime, 50);
+            
+            lastTimestamp = timestamp;
+
+            if (isPlaying) {
+                if (isRealTime) {
+                    time = getLocalTimeHours();
+                } else {
+                    const timeIncrement = (deltaTime / 1000) * speed * direction;
+                    time += timeIncrement;
+                    
+                    while (time >= 24) time -= 24;
+                    while (time < 0) time += 24;
+                }
+
+                updateScene();
+            } else {
+                if (pausedTime !== null) {
+                    time = pausedTime;
+                } else {
+                    pausedTime = time;
+                }
+                // Only update once when paused
+                if (pausedTime === time) {
+                    requestAnimationFrame(animate);
+                    return;
+                }
+            }
+
+            requestAnimationFrame(animate);
+        }
+        
+        // Control handlers
+        playPauseCheckbox.addEventListener('change', () => {
+            isPlaying = playPauseCheckbox.checked;
+            if (!isPlaying) {
+                pausedTime = time;
+            } else {
+                pausedTime = null;
+                isRealTime = true;
+            }
+        });
+        
+        fastBtn.addEventListener('click', () => {
+            isRealTime = false;
+            speed = Math.min(speed * 2, 32);
+            speedDisplay.textContent = speed + 'x';
+        });
+        
+        slowBtn.addEventListener('click', () => {
+            isRealTime = false;
+            speed = Math.max(speed / 2, 0.125);
+            speedDisplay.textContent = speed + 'x';
+        });
+        
+        reverseBtn.addEventListener('click', () => {
+            isRealTime = false;
+            direction = -1;
+            reverseBtn.classList.add('active');
+            forwardBtn.classList.remove('active');
+        });
+        
+        forwardBtn.addEventListener('click', () => {
+            isRealTime = false;
+            direction = 1;
+            forwardBtn.classList.add('active');
+            reverseBtn.classList.remove('active');
+        });
+        
+        // Keyboard controls
+        document.addEventListener('keydown', (e) => {
+            switch(e.key) {
+                case ' ':
+                    playPauseCheckbox.checked = !playPauseCheckbox.checked;
+                    playPauseCheckbox.dispatchEvent(new Event('change'));
+                    e.preventDefault();
+                    break;
+                case 'ArrowUp':
+                    fastBtn.click();
+                    e.preventDefault();
+                    break;
+                case 'ArrowDown':
+                    slowBtn.click();
+                    e.preventDefault();
+                    break;
+                case 'ArrowLeft':
+                    reverseBtn.click();
+                    e.preventDefault();
+                    break;
+                case 'ArrowRight':
+                    forwardBtn.click();
+                    e.preventDefault();
+                    break;
+            }
+        });
+        
+        // Initialize
+        createStars();
+        createCity();
+        createStreetLights();
+        forwardBtn.classList.add('active');
+        updateScene();
+        requestAnimationFrame(animate);
+    </script>
+</body>
+</html>
